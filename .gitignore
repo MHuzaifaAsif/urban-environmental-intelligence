@@ -1,0 +1,21 @@
+# Data and cache
+data_store/
+cache/
+*.parquet
+
+# Python
+__pycache__/
+*.py[cod]
+.env
+.venv/
+venv/
+*.egg-info/
+
+# Outputs (optional - remove if you want to track outputs)
+# outputs/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
