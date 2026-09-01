@@ -75,10 +75,11 @@ def plot_small_multiples(agg: pd.DataFrame, save_path: Path):
     # Shared colorbar
     sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(agg['pm25_mean'].min(), agg['pm25_mean'].max()))
     sm.set_array([])
-    cbar = fig.colorbar(sm, ax=axes, shrink=0.6, label='PM2.5 (µg/m³)')
+    fig.subplots_adjust(right=0.85, top=0.92, hspace=0.3, wspace=0.25)
+    cbar_ax = fig.add_axes([0.88, 0.15, 0.03, 0.7])
+    fig.colorbar(sm, cax=cbar_ax, label='PM2.5 (µg/m³)')
     
-    fig.suptitle('Pollution vs Population Density by Region (Small Multiples)', fontsize=12, y=1.02)
-    plt.tight_layout()
+    fig.suptitle('Pollution vs Population Density by Region (Small Multiples)', fontsize=12)
     plt.savefig(save_path, dpi=150, bbox_inches='tight')
     plt.close()
 

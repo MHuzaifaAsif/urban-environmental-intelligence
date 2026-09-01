@@ -38,8 +38,8 @@ def main():
     # Task 3: Distribution modeling
     print("\nTask 3: Distribution & tail integrity...")
     r3 = run_task3(df)
-    print(f"      99th percentile PM2.5: {r3['p99']:.2f} µg/m³")
-    print(f"      Extreme events (≥200): {r3['n_extreme']} ({r3['fraction_extreme']:.4%})")
+    print(f"      99th percentile PM2.5: {r3['p99']:.2f} ug/m3")
+    print(f"      Extreme events (>=200): {r3['n_extreme']} ({r3['fraction_extreme']:.4%})")
     print(f"      Saved: {r3['peaks_path']}, {r3['tails_path']}")
     
     # Task 4: Visual audit

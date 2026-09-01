@@ -35,56 +35,57 @@ def generate_synthetic_data(num_stations: int = NUM_STATIONS, year: int = TARGET
     # Create hourly timestamps for the year
     start = datetime(year, 1, 1)
     end = datetime(year, 12, 31, 23, 0, 0)
-    timestamps = pd.date_range(start=start, end=end, freq='H')
+    timestamps = pd.date_range(start=start, end=end, freq='h')
     n_hours = len(timestamps)
+    total_n = num_stations * n_hours
     
-    records = []
-    # Assign zones: first 50 industrial (higher pollution), last 50 residential
-    for station_id in range(num_stations):
-        is_industrial = station_id < num_stations // 2
-        zone = "Industrial" if is_industrial else "Residential"
-        
-        # Baseline multipliers by zone
-        pm25_base = 45 if is_industrial else 25
-        pm10_base = 70 if is_industrial else 40
-        no2_base = 35 if is_industrial else 18
-        o3_base = 45 if is_industrial else 55  # O3 often higher in residential (less NOx titration)
-        temp_base = 22
-        humidity_base = 55
-        
-        for i, ts in enumerate(timestamps):
-            # Add daily cycle (traffic peaks at 8am, 6pm)
-            hour_factor = 1 + 0.3 * np.sin(2 * np.pi * (ts.hour - 8) / 24)
-            # Add weekly cycle (weekends slightly lower in industrial)
-            day_factor = 0.9 if ts.weekday() >= 5 else 1.0
-            # Add seasonal (winter higher for heating, summer for O3)
-            month_factor = 1 + 0.2 * np.sin(2 * np.pi * (ts.month - 1) / 12)
-            
-            pm25 = max(5, pm25_base * (0.8 + 0.4 * np.random.random()) * hour_factor * day_factor * month_factor)
-            pm10 = max(10, pm10_base * (0.8 + 0.4 * np.random.random()) * hour_factor * day_factor * month_factor)
-            no2 = max(2, no2_base * (0.8 + 0.4 * np.random.random()) * hour_factor * day_factor * month_factor)
-            o3 = max(10, o3_base * (0.7 + 0.6 * np.random.random()) * month_factor)  # O3 less hourly
-            temp = temp_base + 10 * np.sin(2 * np.pi * (ts.dayofyear - 80) / 365) + 3 * np.random.randn()
-            humidity = np.clip(humidity_base + 20 * np.random.randn(), 20, 95)
-            
-            # Add rare extreme events (long tail)
-            if np.random.random() < 0.002:
-                pm25 = min(350, pm25 * (2 + 2 * np.random.random()))
-                pm10 = min(500, pm10 * (1.5 + np.random.random()))
-            
-            records.append({
-                'station_id': station_id,
-                'zone': zone,
-                'timestamp': ts,
-                'pm25': round(pm25, 2),
-                'pm10': round(pm10, 2),
-                'no2': round(no2, 2),
-                'o3': round(o3, 2),
-                'temperature': round(temp, 2),
-                'humidity': round(humidity, 2)
-            })
+    # Assign zones: first half industrial (higher pollution), second half residential
+    station_ids = np.repeat(np.arange(num_stations), n_hours)
+    is_industrial = station_ids < (num_stations // 2)
+    zones = np.where(is_industrial, "Industrial", "Residential")
+    ts_array = np.tile(timestamps.values, num_stations)
     
-    df = pd.DataFrame(records)
+    hours = np.tile(timestamps.hour.values, num_stations)
+    weekdays = np.tile(timestamps.dayofweek.values, num_stations)
+    months = np.tile(timestamps.month.values, num_stations)
+    dayofyear = np.tile(timestamps.dayofyear.values, num_stations)
+    
+    # Cycles
+    hour_factor = 1 + 0.3 * np.sin(2 * np.pi * (hours - 8) / 24)
+    day_factor = np.where(weekdays >= 5, 0.9, 1.0)
+    month_factor = 1 + 0.2 * np.sin(2 * np.pi * (months - 1) / 12)
+    
+    # Baseline multipliers by zone
+    pm25_base = np.where(is_industrial, 45.0, 25.0)
+    pm10_base = np.where(is_industrial, 70.0, 40.0)
+    no2_base = np.where(is_industrial, 35.0, 18.0)
+    o3_base = np.where(is_industrial, 45.0, 55.0)
+    
+    pm25 = np.maximum(5.0, pm25_base * (0.8 + 0.4 * np.random.random(total_n)) * hour_factor * day_factor * month_factor)
+    pm10 = np.maximum(10.0, pm10_base * (0.8 + 0.4 * np.random.random(total_n)) * hour_factor * day_factor * month_factor)
+    no2 = np.maximum(2.0, no2_base * (0.8 + 0.4 * np.random.random(total_n)) * hour_factor * day_factor * month_factor)
+    o3 = np.maximum(10.0, o3_base * (0.7 + 0.6 * np.random.random(total_n)) * month_factor)
+    temp = 22.0 + 10 * np.sin(2 * np.pi * (dayofyear - 80) / 365) + 3 * np.random.randn(total_n)
+    humidity = np.clip(55.0 + 20 * np.random.randn(total_n), 20, 95)
+    
+    # Extreme events (long tail)
+    extreme_mask = np.random.random(total_n) < 0.002
+    n_extreme = int(np.sum(extreme_mask))
+    if n_extreme > 0:
+        pm25[extreme_mask] = np.minimum(350.0, pm25[extreme_mask] * (2 + 2 * np.random.random(n_extreme)))
+        pm10[extreme_mask] = np.minimum(500.0, pm10[extreme_mask] * (1.5 + np.random.random(n_extreme)))
+    
+    df = pd.DataFrame({
+        'station_id': station_ids,
+        'zone': zones,
+        'timestamp': ts_array,
+        'pm25': np.round(pm25, 2),
+        'pm10': np.round(pm10, 2),
+        'no2': np.round(no2, 2),
+        'o3': np.round(o3, 2),
+        'temperature': np.round(temp, 2),
+        'humidity': np.round(humidity, 2)
+    })
     return df
 
 

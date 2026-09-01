@@ -29,13 +29,12 @@ def prepare_violation_matrix(df: pd.DataFrame) -> tuple[np.ndarray, list, list]:
     """
     df = df.copy()
     df['violation'] = (df['pm25'] > PM25_HEALTH_THRESHOLD).astype(int)
-    df['hour_rank'] = (df['timestamp'] - df['timestamp'].min()).dt.total_seconds() / 3600
-    df['hour_rank'] = df['hour_rank'].astype(int)
     
-    piv = df.pivot_table(index='station_id', columns='hour_rank', values='violation', aggfunc='max').fillna(0)
+    # Fast pivot
+    piv = df.pivot(index='station_id', columns='timestamp', values='violation').fillna(0)
     matrix = piv.values
     stations = piv.index.tolist()
-    hours = piv.columns.tolist()
+    hours = list(range(matrix.shape[1]))
     return matrix, stations, hours
 
 
@@ -119,10 +118,10 @@ def run(df: pd.DataFrame) -> dict:
     n_cols = matrix.shape[1]
     ts_min = pd.Timestamp(df['timestamp'].min())
     if hasattr(ts_min, 'floor'):
-        start = ts_min.floor('H')
+        start = ts_min.floor('h')
     else:
         start = ts_min.normalize()
-    timestamps = pd.date_range(start=start, periods=n_cols, freq='H')
+    timestamps = pd.date_range(start=start, periods=n_cols, freq='h')
     
     heatmap_path = OUTPUT_DIR / "task2_heatmap_violations.png"
     plot_heatmap(matrix, timestamps, heatmap_path)
